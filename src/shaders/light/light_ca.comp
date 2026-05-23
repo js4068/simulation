@@ -1,0 +1,31 @@
+#version 430 core
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(rgba32f, binding = 0) readonly  uniform image2D readTex;
+layout(rgba32f, binding = 1) writeonly uniform image2D writeTex;
+
+void main()
+{
+    ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size  = imageSize(readTex);
+    if (coord.x >= size.x || coord.y >= size.y) return;
+
+    vec4  self     = imageLoad(readTex, coord);
+    float height   = self.r;
+    float velocity = self.g;
+    float mass     = self.b;
+
+    // Von Neumann neighbourhood with wrapping
+    float hN = imageLoad(readTex, (coord + ivec2( 0,  1) + size) % size).r;
+    float hS = imageLoad(readTex, (coord + ivec2( 0, -1) + size) % size).r;
+    float hE = imageLoad(readTex, (coord + ivec2( 1,  0) + size) % size).r;
+    float hW = imageLoad(readTex, (coord + ivec2(-1,  0) + size) % size).r;
+
+    float avgHeight  = (hN + hS + hE + hW) / 4.0;
+    float diff       = avgHeight - height;
+    const float dt = 1.0f;
+    float newVelocity = velocity + (diff / mass) * dt;
+    float newHeight   = height + newVelocity * dt;
+
+    imageStore(writeTex, coord, vec4(newHeight, newVelocity, mass, 0.0));
+}
